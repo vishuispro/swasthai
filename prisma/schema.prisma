@@ -1,0 +1,62 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions       Session[]
+  consentRecords ConsentRecord[]
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model ConsentRecord {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose       String    // e.g. "ACCOUNT_MANAGEMENT", "PRIVACY_NOTICE_ACKNOWLEDGEMENT"
+  consentNotice String    // Wording designed with DPDP Act 2023 principles in mind
+  granted       Boolean   @default(true)
+  grantedAt     DateTime  @default(now())
+  withdrawnAt   DateTime?
+
+  @@index([userId])
+  @@map("consent_records")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String   // e.g. "USER_SIGNUP", "USER_LOGIN", "USER_LOGOUT", "CONSENT_GRANTED", "CONSENT_WITHDRAWN"
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("audit_logs")
+}
